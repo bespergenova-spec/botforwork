@@ -4,6 +4,7 @@ import { createBot } from "./bot.ts";
 interface Env {
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
+  AI: Ai;
 }
 
 // Один обработчик на всё время жизни воркера, чтобы не запрашивать getMe на каждое сообщение.
@@ -23,8 +24,12 @@ export default {
       return new Response("Server is not configured", { status: 500 });
     }
 
-    handleUpdate ??= webhookCallback(createBot(env.BOT_TOKEN), "cloudflare-mod", {
+    handleUpdate ??= webhookCallback(createBot(env.BOT_TOKEN, env.AI), "cloudflare-mod", {
       secretToken: env.WEBHOOK_SECRET,
+      // Генерация картинки может занять дольше стандартных 10 секунд.
+      // По истечении времени отвечаем 200, чтобы Telegram не присылал то же сообщение повторно.
+      timeoutMilliseconds: 55_000,
+      onTimeout: "return",
     });
 
     return handleUpdate(request);
