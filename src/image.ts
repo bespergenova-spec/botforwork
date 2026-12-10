@@ -1,3 +1,5 @@
+import { InputFile, type Context } from "grammy";
+
 // Самая дешёвая модель картинок в каталоге Workers AI на декабрь 2026.
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const TRANSLATE_MODEL = "@cf/meta/m2m100-1.2b";
@@ -16,4 +18,22 @@ async function toEnglish(ai: Ai, text: string): Promise<string> {
 
   const result = await ai.run(TRANSLATE_MODEL, { text, source_lang: "ru", target_lang: "en" });
   return ("translated_text" in result && result.translated_text) || text;
+}
+
+/** Рисует картинку и отправляет её в чат. При ошибке пишет понятное сообщение. */
+export async function replyWithImage(ctx: Context, ai: Ai, description: string): Promise<void> {
+  await ctx.replyWithChatAction("upload_photo");
+
+  try {
+    const image = await generateImage(ai, description);
+    await ctx.replyWithPhoto(new InputFile(image, "image.jpg"));
+  } catch (error) {
+    console.error("Не удалось нарисовать картинку", error);
+    // 4006: израсходован дневной бесплатный лимит Workers AI.
+    await ctx.reply(
+      String(error).includes("4006")
+        ? "На сегодня бесплатный лимит картинок закончился. Попробуйте завтра."
+        : "Не получилось нарисовать. Попробуйте другое описание или повторите позже.",
+    );
+  }
 }

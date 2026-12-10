@@ -5,6 +5,9 @@ interface Env {
   BOT_TOKEN: string;
   WEBHOOK_SECRET: string;
   AI: Ai;
+  DB: D1Database;
+  /** Ключ поискового сервиса Tavily. Не обязателен. */
+  TAVILY_API_KEY?: string;
 }
 
 // Один обработчик на всё время жизни воркера, чтобы не запрашивать getMe на каждое сообщение.
@@ -24,13 +27,17 @@ export default {
       return new Response("Server is not configured", { status: 500 });
     }
 
-    handleUpdate ??= webhookCallback(createBot(env.BOT_TOKEN, env.AI), "cloudflare-mod", {
-      secretToken: env.WEBHOOK_SECRET,
-      // Генерация картинки может занять дольше стандартных 10 секунд.
-      // По истечении времени отвечаем 200, чтобы Telegram не присылал то же сообщение повторно.
-      timeoutMilliseconds: 55_000,
-      onTimeout: "return",
-    });
+    handleUpdate ??= webhookCallback(
+      createBot(env.BOT_TOKEN, { ai: env.AI, db: env.DB, searchKey: env.TAVILY_API_KEY }),
+      "cloudflare-mod",
+      {
+        secretToken: env.WEBHOOK_SECRET,
+        // Картинка или справка могут готовиться дольше стандартных 10 секунд.
+        // По истечении времени отвечаем 200, чтобы Telegram не присылал то же сообщение повторно.
+        timeoutMilliseconds: 55_000,
+        onTimeout: "return",
+      },
+    );
 
     return handleUpdate(request);
   },

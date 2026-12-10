@@ -1,4 +1,4 @@
-// Сообщает Telegram, на какой адрес присылать сообщения.
+// Сообщает Telegram, на какой адрес присылать сообщения, и обновляет меню команд бота.
 // Запуск: npm run set-webhook -- https://botforwork.<поддомен>.workers.dev
 
 const { BOT_TOKEN, WEBHOOK_SECRET } = process.env;
@@ -14,15 +14,27 @@ if (!workerUrl?.startsWith("https://")) {
   process.exit(1);
 }
 
-const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`, {
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify({
-    url: new URL("/webhook", workerUrl).href,
-    secret_token: WEBHOOK_SECRET,
-  }),
+async function call(method, body) {
+  const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json();
+  console.log(`${method}: ${result.ok ? "готово" : (result.description ?? JSON.stringify(result))}`);
+  return result.ok;
+}
+
+const webhookOk = await call("setWebhook", {
+  url: new URL("/webhook", workerUrl).href,
+  secret_token: WEBHOOK_SECRET,
 });
 
-const result = await response.json();
-console.log(result.description ?? result);
-process.exit(result.ok ? 0 : 1);
+const commandsOk = await call("setMyCommands", {
+  commands: [
+    { command: "image", description: "Нарисовать картинку: /image описание" },
+    { command: "cancel", description: "Отменить уточнение и начать заново" },
+  ],
+});
+
+process.exit(webhookOk && commandsOk ? 0 : 1);

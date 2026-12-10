@@ -8,6 +8,13 @@
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "botforwork",
+      "database_id": "1d989b65-d6a7-439b-a407-2f122c0904e5"
+    }
+  ],
   "observability": {
     "enabled": true
   }
